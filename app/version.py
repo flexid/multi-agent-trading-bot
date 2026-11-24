@@ -88,4 +88,8 @@ decisions not comparable. Stored on every cycle row.
 
 LOGIC_VERSION = 16
 # v10 (owner 2026-10-12): one week untouched, then judge; the 4-week review stays 2026-11-07
-FROZEN_UNTIL = "2026-11-26"
+# Owner 2026-11-24: the takeover planned for 26 November waits. The fast book made 2.2% in
+# the eleven days since the deploy, short 28 times in 30 while the market fell a fifth; he
+# wants to see the same logic through a market that turns before deciding. Nothing in the
+# logic changes until then; the trend book mails him when it buys, which is the sign.
+FROZEN_UNTIL = "the takeover review, two weeks after the trend book's first buy"

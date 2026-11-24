@@ -137,11 +137,17 @@ def ledger(track: str) -> PaperAccount:
 
 
 @needs_db
-async def test_a_rule_plan_opens_one_whole_position_on_its_books_ledger(db: None) -> None:
+async def test_a_rule_plan_opens_one_whole_position_on_its_books_ledger(
+    db: None, _no_mail: list[tuple[str, str]]
+) -> None:
     plan_id = rule_plan("trend", "trend", "long")
     ex = executor()
     await ex.tick()
     (pos,) = positions("trend")
+    # the champion's buy is the sign the owner waits for (2026-11-24): he gets a mail
+    (subject, body) = _no_mail[-1]
+    assert subject == "dorkbot: the trend book bought BTC"
+    assert "14 and 28 and 56 days" in body and "(paper)" in body and "disaster stop at 85" in body
     assert pos.book == "trend" and pos.plan_id == plan_id
     assert pos.decision_id is None and pos.cycle_id is None  # no managers' decision behind it
     assert pos.direction == "long" and pos.leverage == 1 and pos.status == "open"
@@ -200,7 +206,9 @@ async def test_a_slow_position_is_exempt_from_the_take_the_day_goal_and_the_trai
 
 
 @needs_db
-async def test_the_signal_closes_a_slow_position_and_the_ledger_books_it(db: None) -> None:
+async def test_the_signal_closes_a_slow_position_and_the_ledger_books_it(
+    db: None, _no_mail: list[tuple[str, str]]
+) -> None:
     rule_plan("trend", "trend", "long")
     ex = executor()
     await ex.tick()
@@ -217,6 +225,9 @@ async def test_the_signal_closes_a_slow_position_and_the_ledger_books_it(db: Non
     assert closed.exit_price == D("107.9") and closed.pnl is not None and closed.pnl > 0
     acct = ledger("trend")
     assert abs(acct.cash - (start + closed.pnl)) < D("0.000001")  # one round trip, booked once
+    (subject, body) = _no_mail[-1]
+    assert subject == "dorkbot: the trend book sold BTC" and "(signal)" in body
+    assert [s for s, _ in _no_mail].count("dorkbot: the trend book bought BTC") == 1
     await ex.tick()  # a close row opens nothing
     assert len(positions("trend")) == 1
 

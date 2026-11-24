@@ -185,7 +185,7 @@ def test_the_brief_states_the_restated_goal_and_not_the_retired_one() -> None:
     assert GOAL in brief and "retired" in brief and "skill against drift" in brief
     assert "an average of 1% per day" not in brief
     prompt = load_prompt("memo")
-    assert prompt.version == 11 and "`promotion`" in prompt.system
+    assert prompt.version == 12 and "`promotion`" in prompt.system
     assert "`failing_sources`" in prompt.system
     assert "1% a day is retired" in prompt.system and "skill_vs_drift" in prompt.system
     assert "promotion_rule" in prompt.system and "two sleeves" not in prompt.system

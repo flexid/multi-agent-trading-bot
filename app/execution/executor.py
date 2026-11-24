@@ -724,6 +724,13 @@ class Executor:
         self._alerted.discard(f"liq:{row.id}")
         if row.track not in self.tracks():
             self._left_closed.add(row.track)  # the snapshot writes this ledger's last line
+        if row.book == "trend":
+            self._alert(
+                f"dorkbot: the trend book sold {row.asset}",
+                f"Closed at {fill.price} ({reason.value}) after {tpl_holding(row, now)}: "
+                f"{net:+,.2f}, {float(fill.pnl_price_pct or 0) * 100:+.1f}% on price "
+                f"(entry {row.entry_price}). Ledger {row.track}, paper.",
+            )
         log.info(
             "closed %s %s %s at %s: %.2f (%s)",
             row.mode,
@@ -1364,6 +1371,17 @@ class Executor:
             acct.cash -= pos.margin
             acct.fees_paid += pos.fees
             open_assets.add(d.asset)
+            if book == "trend":
+                # Owner 2026-11-24: the takeover waits until the market has turned, and
+                # the champion's first buys are how that shows. About six trades a month.
+                self._alert(
+                    f"dorkbot: the trend book bought {d.asset}",
+                    f"Two of its three votes turned up for {d.asset}: the daily close is above "
+                    f"where it was {' and '.join(str(n) for n in self.cfg.strategy.lookbacks)} "
+                    f"days ago on at least two counts. Bought at {pos.entry}, "
+                    f"{pos.qty * pos.entry:,.2f} on the {track} ledger (paper), disaster stop "
+                    f"at {pos.stop}. It holds until the votes drop below two.",
+                )
             log.info(
                 "opened %s %s %s qty %s at %s, %sx, stop %s target %s",
                 track_mode,
