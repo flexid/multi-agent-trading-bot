@@ -219,23 +219,26 @@ function windowOf(points: Pt[], ms: number | null): Range {
   return [Math.max(points[0][0], end - ms), end];
 }
 
-/** One dot per closing moment. Trades that closed together (a sleeve stop, a kill switch)
-    share one dot, green or red by their combined result, so the colour no longer depends
-    on which of them happens to be drawn on top. */
 /** Dots for closed trades. Trades that would land on the same pixel are one dot coloured
     by their combined result (2026-10-18: a losing SPX dot hid under a winning group twelve
-    minutes away on a week-wide chart), so the bucket follows the visible span. */
-function tradeMarkers(trades: Snapshot["closed_trades"], equity: Pt[], spanMs = 0) {
-  const bucket = Math.max(60000, spanMs / 220);
-  const groups = new Map<number, Snapshot["closed_trades"]>();
-  for (const t of [...trades].sort((a, b) => Date.parse(a.closed_at) - Date.parse(b.closed_at))) {
-    const ms = Date.parse(t.closed_at);
-    const key = Math.round(ms / bucket) * bucket;
-    groups.set(key, [...(groups.get(key) ?? []), t]);
-  }
-  return Array.from(groups.entries()).map(([key, ts]) => {
+    minutes away on a week-wide chart), so the bucket follows the visible span. With `max`
+    the bucket widens until that many dots are left: a long record merges its dots, it does
+    not lose them (2026-12-08: past 40 the front chart drew none at all). */
+function tradeMarkers(trades: Snapshot["closed_trades"], equity: Pt[], spanMs = 0, max = Infinity) {
+  const sorted = [...trades].sort((a, b) => Date.parse(a.closed_at) - Date.parse(b.closed_at));
+  const group = (bucket: number) => {
+    const out = new Map<number, Snapshot["closed_trades"]>();
+    for (const t of sorted) {
+      const key = Math.round(Date.parse(t.closed_at) / bucket);
+      out.set(key, [...(out.get(key) ?? []), t]);
+    }
+    return out;
+  };
+  let bucket = Math.max(60000, spanMs / 220);
+  let groups = group(bucket);
+  while (groups.size > max && groups.size > 1) groups = group((bucket *= 1.25));
+  return Array.from(groups.values()).map((ts) => {
     const x = ts.reduce((a, t) => a + Date.parse(t.closed_at), 0) / ts.length;
-    void key;
     const sum = ts.reduce((a, t) => a + t.margin_pct, 0);
     const lines = ts.map((t) => `${tick(t.cashtag)} ${t.direction} ${pct(t.margin_pct)}`);
     return {
@@ -247,6 +250,8 @@ function tradeMarkers(trades: Snapshot["closed_trades"], equity: Pt[], spanMs = 
   });
 }
 
+const FRONT_DOTS = 40;  // the small front chart stays readable; the overlay shows every group
+
 /** The orange curve on the front page: hover readout, trade dots, range picker, tap or button to expand. */
 export function EquityChart({ s, onExpand }: { s: Snapshot; onExpand: () => void }) {
   const p = s.performance;
@@ -256,12 +261,12 @@ export function EquityChart({ s, onExpand }: { s: Snapshot; onExpand: () => void
   const equity = pickEquity(p, range);
   const span = full.length > 1 ? full[full.length - 1][0] - full[0][0] : 0;
   const shownSpan = range ? range[1] - range[0] : span;
-  const markers = tradeMarkers(s.closed_trades, equity, shownSpan);
-  const visible = markers.filter((m) => !range || (m.x >= range[0] && m.x <= range[1]));
+  const inWindow = s.closed_trades.filter((t) => !range || (Date.parse(t.closed_at) >= range[0] && Date.parse(t.closed_at) <= range[1]));
+  const markers = tradeMarkers(inWindow, equity, shownSpan, FRONT_DOTS);
   return (
     <div className="chart-wrap">
       <div className="chart-tools"><RangePicker span={span} value={ms} onChange={setMs} /></div>
-      <LineChart series={[{ name: "dorkbot", points: equity, color: "var(--accent)", width: 1.8 }]} markers={visible.length <= 40 ? markers : []} range={range} height={220} />
+      <LineChart series={[{ name: "dorkbot", points: equity, color: "var(--accent)", width: 1.8 }]} markers={markers} range={range} height={220} />
       <button className="expand" onClick={onExpand} aria-label="open the detailed charts">details ⤢</button>
     </div>
   );

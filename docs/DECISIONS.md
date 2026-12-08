@@ -636,3 +636,9 @@ The claim that the green is the market and not the bot has not been tested the o
 
 The OpenAI credit ran out at 08:32 UTC. Until the owner topped it up around 18:00 the second manager seat and the macro agent were missing from every cycle (21 failed calls), and nothing told him; he noticed because the bot "seemed down". It was not down, and no trade was affected, since nothing opened that day. The failure mail of 13 November only watched data sources. `ops.failing_providers` now reports a model provider with three failed calls in a row since its last answer, at once when the answer is about the account (credit, quota, key) and after six hours otherwise. The check runs every hour instead of once a day and mails when something new starts failing, then once a day while it lasts.
 
+
+## 2026-12-08 · The public record starts at version 15, and the front chart keeps its dots
+
+Owner: the site still counted from version 10, which is no longer the book that trades. `site.record_since` moves from 2026-10-12T19:33Z to 2026-11-04T23:32Z, the first v15 cycle, and the heading reads "since 4 Nov 2026 (version 15)". Nothing is restated: the public numbers (return, drawdown, benchmarks, trade list) are computed from the line, and the earlier trades stay in the ledger and the admin. This is a display line only; the logic stays frozen and the takeover still needs its own record line when it comes.
+
+The dots: since October the front chart dropped every trade dot once more than 40 groups were in view (`site/app/charts.tsx`), which was meant for clutter and silently became "no dots on all" when the record reached 50 groups. Now the bucket widens until at most 40 dots are left, so a long record merges its dots and keeps the green and red. The overlay still shows every group.
