@@ -58,6 +58,67 @@ def failing_sources(session: Session, now: datetime | None = None) -> list[dict[
         since = g["since"]
         g["since"] = since.strftime("%Y-%m-%d %H:%M") if since else None
         out.append(g)
+    return out + failing_providers(session, now)
+
+
+# An answer that means the account, not the request: reported after three in a row,
+# without waiting six hours.
+ACCOUNT_ERRORS = (
+    "credit",
+    "quota",
+    "billing",
+    "payment",
+    "insufficient",
+    "authentication",
+    "permission",
+    "401",
+    "402",
+    "403",
+)
+
+
+def failing_providers(session: Session, now: datetime | None = None) -> list[dict[str, Any]]:
+    """Model providers whose calls all fail: at least three failures since the last call
+    that worked, and either six hours of it or an answer about the account (credit,
+    quota, key). 2026-12-08: the OpenAI credit ran out at 08:32 UTC; the second manager
+    and the macro agent were missing from every cycle for ten hours and nothing said so."""
+    now = now or datetime.now(UTC)
+    out: list[dict[str, Any]] = []
+    providers = session.scalars(
+        select(LLMCall.provider).where(LLMCall.ts >= now - timedelta(days=1)).distinct()
+    ).all()
+    for provider in sorted(providers):
+        last_ok = session.execute(
+            select(func.max(LLMCall.ts)).where(
+                LLMCall.provider == provider, LLMCall.ok.is_(True), LLMCall.ts <= now
+            )
+        ).scalar_one()
+        failed = session.execute(
+            select(LLMCall.ts, LLMCall.error, LLMCall.task)
+            .where(
+                LLMCall.provider == provider,
+                LLMCall.ok.is_(False),
+                LLMCall.ts > (last_ok or now - timedelta(days=7)),
+                LLMCall.ts <= now,
+            )
+            .order_by(LLMCall.ts)
+        ).all()
+        if len(failed) < 3:
+            continue
+        last_error = (failed[-1].error or "")[:160]
+        account = any(w in last_error.lower() for w in ACCOUNT_ERRORS)
+        if not account and failed[0].ts > now - FAILING_AFTER:
+            continue
+        tasks = ", ".join(sorted({f.task for f in failed}))
+        out.append(
+            {
+                "source": f"model calls to {provider} ({tasks})",
+                "parts": 1,
+                "since": last_ok.strftime("%Y-%m-%d %H:%M") if last_ok else None,
+                "errors_in_a_row": len(failed),
+                "last_error": last_error,
+            }
+        )
     return out
 
 
@@ -71,20 +132,37 @@ def describe_failing(sources: list[dict[str, Any]]) -> list[str]:
     ]
 
 
+_last_alert: tuple[frozenset[str], datetime] | None = None  # what was mailed, and when
+
+
 def sources_alert(now: datetime | None = None) -> list[dict[str, Any]]:
-    """One mail a day for as long as an input keeps failing. Returns what was reported."""
+    """Checked every hour; a mail when something new starts failing, and one a day for as
+    long as it keeps failing. Returns what is failing."""
+    global _last_alert
     from app.admin import notify
 
+    now = now or datetime.now(UTC)
     with new_session() as session:
         failing = failing_sources(session, now)
+    names = frozenset(f["source"] for f in failing)
+    if not failing:
+        _last_alert = None
+        return failing
+    if (
+        _last_alert is not None
+        and names <= _last_alert[0]
+        and now - _last_alert[1] < timedelta(hours=24)
+    ):
+        return failing  # already told today, and nothing new
+    _last_alert = (names, now)
     if failing:
         lines = describe_failing(failing)
         notify.send(
             "dorkbot: an input has been failing for hours",
             "The bot keeps running, but it decides without:\n\n- "
             + "\n- ".join(lines)
-            + "\n\nA 401, 402 or 403 from a paid API is usually the account (credit, plan, "
-            "key), not the bot. This mail repeats daily until the source answers again.",
+            + "\n\nA 401, 402 or 403, or an answer about credit or quota, is the account "
+            "(credit, plan, key), not the bot. This mail repeats daily until it answers again.",
         )
         log.warning("failing inputs reported: %s", "; ".join(lines))
     return failing

@@ -247,7 +247,7 @@ async def serve(cfg: Config, secrets: Secrets) -> None:
     )
     scheduler.add_job(
         ops_job,
-        CronTrigger(hour="7", minute="5"),  # inputs that keep failing: one mail a day
+        CronTrigger(minute="5"),  # failing inputs and model providers: checked hourly
         args=["sources", cfg],
         id="sources",
         max_instances=1,
