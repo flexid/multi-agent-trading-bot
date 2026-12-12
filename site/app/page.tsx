@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { DetailOverlay, EquityChart } from "./charts";
-import { cls, loadLive, loadSnapshot, monthYear, num, pct, tick, useTickers, type Live, type Snapshot } from "./snapshot";
+import { closedAt, cls, loadLive, loadSnapshot, monthYear, num, pct, tick, useTickers, type Live, type Snapshot } from "./snapshot";
 
 /** "long" in green, "short" in red, everywhere they appear. */
 function Side({ d }: { d: string }) {
@@ -15,8 +15,8 @@ const allPaper = (rows: { paper: boolean }[]) => rows.length > 0 && rows.every((
 
 function ClosedTable({ rows, tagRows }: { rows: Closed[]; tagRows?: boolean }) {
   return (
-    <div className="scroll-x"><table className="trades"><thead><tr><th>asset</th><th>side</th><th>entry</th><th>exit</th><th>lev</th><th>price</th><th>margin</th><th>held</th><th></th></tr></thead><tbody>
-      {rows.map((t, i) => <tr key={i}><td>{tick(t.cashtag)}{tagRows && t.paper && <span className="badge">paper</span>}</td><td><Side d={t.direction} /></td><td className="mono">{num(t.entry)}</td><td className="mono">{num(t.exit)}</td><td>{t.leverage}x</td><td className={cls(t.price_pct)}>{pct(t.price_pct)}</td><td className={cls(t.margin_pct)}>{pct(t.margin_pct)}</td><td>{t.holding}</td><td>{t.x_url && <a href={t.x_url}>thread</a>}</td></tr>)}
+    <div className="scroll-x"><table className="trades"><thead><tr><th>asset</th><th>side</th><th>entry</th><th>exit</th><th>lev</th><th>price</th><th>margin</th><th>held</th><th>closed</th><th></th></tr></thead><tbody>
+      {rows.map((t, i) => <tr key={i}><td>{tick(t.cashtag)}{tagRows && t.paper && <span className="badge">paper</span>}</td><td><Side d={t.direction} /></td><td className="mono">{num(t.entry)}</td><td className="mono">{num(t.exit)}</td><td>{t.leverage}x</td><td className={cls(t.price_pct)}>{pct(t.price_pct)}</td><td className={cls(t.margin_pct)}>{pct(t.margin_pct)}</td><td>{t.holding}</td><td title={`${t.closed_at.slice(0, 16).replace("T", " ")} UTC`}>{closedAt(t.closed_at)}</td><td>{t.x_url && <a href={t.x_url}>thread</a>}</td></tr>)}
     </tbody></table></div>
   );
 }

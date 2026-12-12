@@ -64,6 +64,14 @@ export async function shareUrl(): Promise<string> {
 
 export const tick = (cashtag: string) => cashtag.replace(/^\$/, "");  // tickers without the dollar sign on the site (owner, 2026-10-09)
 
+/** When a trade closed, in Brussels time: "30 Nov, 23:14". The year only once it is not this one. */
+export const closedAt = (iso: string) => {
+  const d = new Date(iso);
+  const year = d.getUTCFullYear() === new Date().getUTCFullYear() ? {} : { year: "2-digit" as const };
+  return d.toLocaleString("en-GB", { day: "numeric", month: "short", ...year, hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Brussels" });
+};
+export const closedDay = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Europe/Brussels" });  // "30 Nov"
+
 export const monthYear = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });  // "October 2026"
 
 /** Bybit's public spot ticker stream for the open symbols: a price per tick, from the browser,

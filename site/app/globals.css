@@ -17,7 +17,7 @@ nav a { margin-right: 16px; }
 /* on phones every table scrolls sideways instead of losing columns */
 .scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -16px; padding: 0 16px; }
 .scroll-x > table { min-width: 100%; }
-@media (max-width: 720px) { .scroll-x > table.trades { min-width: 720px; } .scroll-x > table.wide { min-width: 640px; } .panel .scroll-x { margin: 0 -16px; padding: 0 16px; } }
+@media (max-width: 720px) { .scroll-x > table.trades { min-width: 820px; } .scroll-x > table.wide { min-width: 640px; } .panel .scroll-x { margin: 0 -16px; padding: 0 16px; } }
 
 /* interactive charts and the detail overlay */
 .chart { position: relative; width: 100%; touch-action: pan-y; user-select: none; cursor: crosshair; } .chart.dragging { cursor: col-resize; }

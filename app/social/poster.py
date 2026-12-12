@@ -119,7 +119,7 @@ async def compose(
                 "post_writer", Draft, prompt=load_prompt("post_writer"), user_text=str(request)
             )
             text = tpl.enforce_marker(draft.parsed.text.strip(), facts.paper)
-            audit = await audit_draft(text, record, cfg)
+            audit = await audit_draft(text, record, cfg, kind=kind)
             wl = check(text, known=known)
             problems = list(audit.violations) + list(wl.problems)
             if len(text) > MAX_LEN:
@@ -139,10 +139,13 @@ async def compose(
     return None, "skipped", False, f"no draft passed: {notes}"
 
 
-async def audit_draft(text: str, record: dict[str, object], cfg: Config | None) -> Audit:
+async def audit_draft(
+    text: str, record: dict[str, object], cfg: Config | None, *, kind: str
+) -> Audit:
     """The auditor, and when its provider is down (2026-10-15: out of credits for a day,
-    eight templated posts went out) the writer's model audits instead, noted as such."""
-    user_text = f'{{"draft": {text!r}, "record": {record}}}'
+    eight templated posts went out) the writer's model audits instead, noted as such.
+    It is told the kind: without it, it failed closes for an opening's missing stop."""
+    user_text = f'{{"kind": {kind!r}, "draft": {text!r}, "record": {record}}}'
     try:
         done = await complete(
             "post_auditor", Audit, prompt=load_prompt("post_auditor"), user_text=user_text
@@ -321,8 +324,10 @@ def sentences(text: str) -> set[str]:
 
 def repeats_archive(session: Session, cfg: Config, text: str) -> str | None:
     """A sentence that already appeared in the owner's posts or the bot's own posts fails
-    (SPEC §11: no sentence repeats). Returns the offending sentence."""
-    mine = sentences(text)
+    (SPEC §11: no sentence repeats). Returns the offending sentence. The paper marker the
+    code appends itself is not the writer's sentence: "still dorking around" is twenty
+    characters, counted as one, and failed every draft it was added to."""
+    mine = sentences(text) - {m.lower() for m in tpl.SHADOW_MARKERS}
     if not mine:
         return None
     archive = list(

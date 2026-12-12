@@ -205,6 +205,61 @@ def test_sentences_do_not_split_on_decimals() -> None:
     assert not any(s.endswith(" 0.") for s in out)
 
 
+def test_the_appended_paper_marker_is_not_a_repeated_sentence() -> None:
+    """2026-12-12: "still dorking around" is twenty characters, so the repeat check took
+    the marker the code appends for a sentence the writer reused, and skipped the post."""
+    from datetime import UTC, datetime
+
+    from app.config import get_config
+    from app.db.models import XPostOut
+    from app.db.session import new_session
+    from app.social.poster import repeats_archive
+
+    now = datetime.now(UTC)
+    with new_session() as s:
+        s.add(
+            XPostOut(
+                kind="close",
+                text="Out of $ENA at 0.21196, up on margin. Nothing to frame here, honestly."
+                " still dorking around",
+                source="writer",
+                audit_ok=True,
+                whitelist_ok=True,
+                scheduled_at=now,
+                posted_at=now,
+                x_id="1",
+                dry_run=False,
+                created_at=now,
+            )
+        )
+        s.flush()
+        cfg = get_config()
+        fresh = "Fourteen hours of $BTC drifting my way, +2.0% on margin. still dorking around"
+        assert repeats_archive(s, cfg, fresh) is None
+        reused = "A quiet $SOL close. Nothing to frame here, honestly. still dorking around"
+        assert repeats_archive(s, cfg, reused) == "nothing to frame here, honestly."
+        s.rollback()
+
+
+async def test_the_auditor_is_told_whether_the_post_opens_or_closes(
+    monkeypatch: "pytest.MonkeyPatch",
+) -> None:
+    from types import SimpleNamespace
+
+    from app.social import poster
+
+    seen: dict[str, object] = {}
+
+    async def fake_complete(task: str, schema: type, **kw: object) -> SimpleNamespace:
+        seen.update(kw)
+        return SimpleNamespace(parsed=poster.Audit(ok=True))
+
+    monkeypatch.setattr(poster, "complete", fake_complete)
+    record: dict[str, object] = {"cashtag": "$SOL"}
+    await poster.audit_draft("Out of $SOL, +1.7% on margin.", record, None, kind="close")
+    assert str(seen["user_text"]).startswith('{"kind": \'close\', "draft": ')
+
+
 def test_a_draft_with_the_shape_of_a_recent_post_is_caught() -> None:
     """Owner 2026-10-24: X flagged the account for near-identical posts. Same skeleton,
     other numbers and cashtag, is still the same post."""

@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { monthYear, pct, tick, type Snapshot } from "./snapshot";
+import { closedDay, monthYear, pct, tick, type Snapshot } from "./snapshot";
 
 /* Hand-rolled SVG charts: no chart library, so nothing leaves the page but the snapshot.
    Geometry is computed in pixel space from the element's measured width, so text and
@@ -322,7 +322,7 @@ export function DetailOverlay({ s, onClose }: { s: Snapshot; onClose: () => void
           </div>
           <div>
             <h3>Trades <span className="muted small">margin %, newest last{range ? ", in range" : ""}</span></h3>
-            {trades.length ? <Bars rows={trades.map((t, i) => ({ label: `${tick(t.cashtag)} ${t.direction === "long" ? "▲" : "▼"}`, value: t.margin_pct, note: `${t.holding}${t.paper ? " · paper" : ""}`, cls: t.direction }))} /> : <p className="muted">No closed trades here.</p>}
+            {trades.length ? <Bars rows={trades.map((t, i) => ({ label: `${tick(t.cashtag)} ${t.direction === "long" ? "▲" : "▼"}`, value: t.margin_pct, note: `${closedDay(t.closed_at)} · ${t.holding}${t.paper ? " · paper" : ""}`, cls: t.direction }))} /> : <p className="muted">No closed trades here.</p>}
           </div>
         </div>
         <h3>Consensus per cycle, last 7 days <span className="muted small">green = bullish, red = bearish, arrow = direction taken</span></h3>
